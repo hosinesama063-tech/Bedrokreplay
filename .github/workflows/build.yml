@@ -1,0 +1,52 @@
+name: Build BedrockReplay
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          mkdir source
+          unzip -q *.zip -d source
+          cd source/bedrock-replay-0.1.4
+          echo "PROJECT_DIR=$PWD" >> $GITHUB_ENV
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r28c
+
+      - name: Build
+        run: |
+          cd "$PROJECT_DIR"
+          xmake f -y -p android -a arm64-v8a -m release --ndk=${{ steps.ndk.outputs.ndk-path }}
+          xmake -y
+
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockReplay-ARM64
+          path: |
+            source/bedrock-replay-0.1.4/build/**/libBedrockReplay.so
+            source/bedrock-replay-0.1.4/build/**/*.levipack
